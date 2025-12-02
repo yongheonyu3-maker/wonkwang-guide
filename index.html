@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wonkwang Guide App</title>
+
+<style>
+body { font-family: Arial; background:#f2f2f2; margin:0; padding:0; }
+.screen { display:none; padding:20px; }
+.active { display:block; }
+button { width:100%; padding:15px; margin:10px 0; border:none; border-radius:10px; font-size:17px; cursor:pointer; }
+.category-btn { background:#ffe6b3; }
+.phrase-btn { background:white; border:1px solid #bbb; text-align:left; }
+.back { background:#ccc; width:auto; padding:8px 16px; }
+#map { width:100%; height:350px; background:#ddd; margin-top:10px; }
+</style>
+</head>
+
+<body>
+
+<!-- 언어 선택 -->
+<div id="lang-screen" class="screen active">
+    <h2>Select Language</h2>
+    <button onclick="selectLang('ko')">한국어</button>
+    <button onclick="selectLang('en')">English</button>
+    <button onclick="selectLang('zh')">中文</button>
+    <button onclick="selectLang('mn')">Монгол</button>
+    <button onclick="selectLang('ru')">Русский</button>
+    <button onclick="selectLang('vi')">Tiếng Việt</button>
+    <button onclick="selectLang('id')">Bahasa Indonesia</button>
+    <button onclick="selectLang('uz')">O‘zbek</button>
+</div>
+
+<!-- 메인 메뉴 -->
+<div id="menu-screen" class="screen">
+    <h2 id="menu-title"></h2>
+    <button id="btn-learn"></button>
+    <button id="btn-bus"></button>
+</div>
+
+<!-- 한국어 표현 카테고리 선택 -->
+<div id="category-screen" class="screen">
+    <button class="back" onclick="backMenu()">←</button>
+    <h2 id="cat-title"></h2>
+    <div id="cat-list"></div>
+</div>
+
+<!-- 표현 목록 -->
+<div id="phrase-screen" class="screen">
+    <button class="back" onclick="openCats()">←</button>
+    <h2 id="phrase-title"></h2>
+    <div id="phrase-list"></div>
+</div>
+
+<!-- 버스 가이드 -->
+<div id="bus-screen" class="screen">
+    <button class="back" onclick="backMenu()">←</button>
+    <h2 id="bus-title"></h2>
+
+    <button onclick="openKakaoMap()" id="map-btn"></button>
+    <div id="map"></div>
+
+    <h3 id="tcard-title"></h3>
+    <textarea id="tcard-box" style="width:100%;height:180px;"></textarea>
+</div>
+
+<script>
+/* =====================================================
+   0. 언어 데이터
+===================================================== */
+
+let currentLang = "en";
+
+/* 카테고리 이름 번역 */
+const CATEGORY_NAMES = {
+    greet:{ 
+        ko:"1. 인사 & 기본 예절", en:"Greeting & Basic Manners", zh:"问候与礼貌",
+        mn:"Мэндчилгээ ба ёс", ru:"Приветствия и вежливость", vi:"Chào hỏi", 
+        id:"Salam & Etika", uz:"Salomlashish va odob"
+    },
+    school:{ 
+        ko:"2. 학교 표현", en:"School Expressions", zh:"学校用语",
+        mn:"Сургуулийн хэллэг", ru:"Школьные выражения", vi:"Câu ở trường",
+        id:"Ekspresi sekolah", uz:"Maktab iboralari"
+    },
+    dorm:{ 
+        ko:"3. 기숙사 & 생활", en:"Dorm & Daily Life", zh:"宿舍与生活",
+        mn:"Оюутны байр", ru:"Общежитие", vi:"Ký túc xá",
+        id:"Asrama", uz:"Yotoqxona"
+    },
+    food:{
+        ko:"4. 음식 주문", en:"Food Ordering", zh:"点餐",
+        mn:"Хоол захиалах", ru:"Заказ еды", vi:"Gọi món",
+        id:"Pesan makanan", uz:"Ovqat buyurtma"
+    },
+    direction:{
+        ko:"5. 길 찾기", en:"Directions", zh:"问路",
+        mn:"Зам асуух", ru:"Как пройти", vi:"Chỉ đường",
+        id:"Arah jalan", uz:"Yo‘l so‘rash"
+    },
+    shopping:{
+        ko:"6. 쇼핑 & 카페", en:"Shopping & Cafe", zh:"购物",
+        mn:"Дэлгүүр", ru:"Покупки", vi:"Mua sắm",
+        id:"Belanja", uz:"Do‘kon"
+    },
+    hospital:{
+        ko:"7. 병원 & 증상", en:"Hospital & Symptoms", zh:"医院",
+        mn:"Эмнэлэг", ru:"Больница", vi:"Bệnh viện",
+        id:"Rumah sakit", uz:"Shifoxona"
+    },
+    friend:{
+        ko:"8. 친구 & 일상", en:"Friend & Daily talk", zh:"朋友",
+        mn:"Найзлах", ru:"Общение", vi:"Bạn bè",
+        id:"Teman", uz:"Do‘stlar"
+    },
+    emergency:{
+        ko:"9. 응급 상황", en:"Emergency", zh:"紧急情况",
+        mn:"Яаралтай", ru:"Экстренно", vi:"Khẩn cấp",
+        id:"Darurat", uz:"Favqulodda"
+    }
+};
+
+
+/* 표현 데이터: 한국어 → 각 언어 번역 + 로마자 */
+const PHRASES = {
+
+greet:[
+{ko:"안녕하세요", rom:"annyeonghaseyo",
+ en:"Hello", zh:"你好", mn:"Сайн байна уу", ru:"Здравствуйте", vi:"Xin chào", id:"Halo", uz:"Salom"},
+{ko:"감사합니다", rom:"gamsahamnida",
+ en:"Thank you", zh:"谢谢", mn:"Баярлалаа", ru:"Спасибо", vi:"Cảm ơn", id:"Terima kasih", uz:"Rahmat"},
+{ko:"죄송합니다", rom:"joesonghamnida",
+ en:"I'm sorry", zh:"对不起", mn:"Уучлаарай", ru:"Извините", vi:"Xin lỗi", id:"Maaf", uz:"Kechirasiz"},
+{ko:"괜찮아요", rom:"gwaenchanayo",
+ en:"It's okay", zh:"没关系", mn:"Зүгээр ээ", ru:"Нормально", vi:"Không sao", id:"Tidak apa-apa", uz:"Mayli"},
+{ko:"안녕히 가세요", rom:"annyeonghi gaseyo",
+ en:"Goodbye", zh:"再见", mn:"Баяртай", ru:"До свидания", vi:"Tạm biệt", id:"Selamat tinggal", uz:"Xayr"},
+],
+
+school:[
+{ko:"수업이 어디에서 열려요?", rom:"sueob-i eodie yeolryeoyo?",
+ en:"Where is the class?", zh:"课堂在哪里？", mn:"Хичээл хаана ордог вэ?",
+ ru:"Где проходит занятие?", vi:"Lớp học ở đâu?", id:"Kelas dimana?", uz:"Dars qayerda?"},
+{ko:"과제 어디에 제출해요?", rom:"gwaje eodie jejulhaeyo?",
+ en:"Where do I submit assignments?", zh:"作业在哪里提交？", mn:"Даалгавар хаана өгөх вэ?",
+ ru:"Где сдать задание?", vi:"Nộp bài ở đâu?", id:"Kumpulkan tugas dimana?", uz:"Vazifa qayerga topshiriladi?"}
+],
+
+dorm:[
+{ko:"방 번호가 뭐예요?", rom:"bang beonhoga mwoyeyo?",
+ en:"What is the room number?", zh:"房间号是多少？", mn:"Өрөөний дугаар?", ru:"Номер комнаты?",
+ vi:"Số phòng là gì?", id:"Nomor kamar?", uz:"Xona raqami qancha?"},
+
+{ko:"와이파이 비밀번호 알려주세요", rom:"wifi bimilheollo allyeojuseyo",
+ en:"Wi-Fi password please", zh:"WiFi密码", mn:"WiFi нууц үг", ru:"Пароль WiFi", vi:"Mật khẩu WiFi", id:"Password WiFi", uz:"WiFi paroli"}
+],
+
+food:[
+{ko:"이거 하나 주세요", rom:"igeo hana juseyo",
+ en:"One of this please", zh:"给我一个这个", mn:"Энэ нэгийг өгнө үү", ru:"Дайте это", vi:"Cho tôi món này", id:"Satu ini", uz:"Shu bittasini bering"}
+],
+
+direction:[
+{ko:"___ 어디예요?", rom:"eodieyeyo?",
+ en:"Where is ___ ?", zh:"___ 在哪里？", mn:"___ хаана вэ?", ru:"Где ___?", vi:"___ ở đâu?", id:"Dimana ___?", uz:"___ qayerda?"},
+{ko:"이 버스 맞아요?", rom:"i beoseu majayo?",
+ en:"Is this the right bus?", zh:"这是正确的公交吗？", mn:"Энэ зөв автобус уу?",
+ ru:"Это правильный автобус?", vi:"Xe bus này đúng không?", id:"Ini bus yang benar?", uz:"Bu to‘g‘ri avtobusmi?"}
+],
+
+shopping:[
+{ko:"이거 얼마예요?", rom:"igeo eolmayeyo?",
+ en:"How much is this?", zh:"这个多少钱？", mn:"Энэ хэд вэ?", ru:"Сколько стоит?", vi:"Cái này bao nhiêu?", id:"Berapa harganya?", uz:"Bu qancha turadi?"}
+],
+
+hospital:[
+{ko:"아파요", rom:"apayo",
+ en:"It hurts", zh:"我疼", mn:"Өвдөж байна", ru:"Болит", vi:"Đau quá", id:"Sakit", uz:"Og‘riyapti"},
+{ko:"병원 어디예요?", rom:"byeongwon eodieyeyo?",
+ en:"Where is the hospital?", zh:"医院在哪里？", mn:"Эмнэлэг хаана вэ?",
+ ru:"Где больница?", vi:"Bệnh viện ở đâu?", id:"Rumah sakit dimana?", uz:"Shifoxona qayerda?"}
+],
+
+friend:[
+{ko:"같이 갈래요?", rom:"gachi gallaeyo?",
+ en:"Shall we go together?", zh:"一起去吗？", mn:"Хамт явах уу?",
+ ru:"Пойдем вместе?", vi:"Đi cùng không?", id:"Mau pergi bersama?", uz:"Birga boramizmi?"},
+
+{ko:"카톡해요", rom:"katok haeyo",
+ en:"Let's use KakaoTalk", zh:"加KakaoTalk吧", mn:"KakaoTalk ашиглая",
+ ru:"Давай KakaoTalk", vi:"Kết bạn KakaoTalk nhé", id:"KakaoTalk yuk", uz:"KakaoTalk qilaylik"}
+],
+
+emergency:[
+{ko:"도와주세요", rom:"dowajuseyo",
+ en:"Help me", zh:"救命", mn:"Туслаач", ru:"Помогите", vi:"Cứu tôi", id:"Tolong", uz:"Yordam bering"},
+
+{ko:"경찰 불러주세요", rom:"gyeongchal bulleojuseyo",
+ en:"Call the police", zh:"叫警察", mn:"Цагдаа дуудаарай",
+ ru:"Вызовите полицию", vi:"Gọi cảnh sát", id:"Panggil polisi", uz:"Politsiya chaqiring"}
+]
+};
+
+/* =====================================================
+   1. 언어 선택
+===================================================== */
+function selectLang(lang){
+    currentLang = lang;
+
+    document.getElementById("lang-screen").classList.remove("active");
+    document.getElementById("menu-screen").classList.add("active");
+
+    document.getElementById("menu-title").innerText = "Main Menu";
+
+    document.getElementById("btn-learn").innerText =
+        (CATEGORY_NAMES.greet[lang]).split('.')[1] ? "한국말 배우기" : CATEGORY_NAMES.greet[lang];
+    document.getElementById("btn-bus").innerText = "Bus Guide";
+
+}
+
+/* =====================================================
+   2. 카테고리 화면
+===================================================== */
+function backMenu(){
+    show("menu-screen");
+}
+
+document.getElementById("btn-learn").onclick = ()=>{
+    show("category-screen");
+    document.getElementById("cat-title").innerText = "Categories";
+    const list = document.getElementById("cat-list");
+    list.innerHTML = "";
+
+    for(let key in CATEGORY_NAMES){
+        let b = document.createElement("button");
+        b.className="category-btn";
+        b.innerText = CATEGORY_NAMES[key][currentLang];
+        b.onclick = ()=> openPhrases(key);
+        list.appendChild(b);
+    }
+};
+
+function show(id){
+    document.querySelectorAll(".screen").forEach(s=> s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+/* =====================================================
+   3. 표현 리스트 표시 + TTS
+===================================================== */
+function openCats(){ show("category-screen"); }
+
+function speakKorean(text){
+    let u = new SpeechSynthesisUtterance(text);
+    u.lang = "ko-KR";
+    speechSynthesis.speak(u);
+}
+
+function openPhrases(category){
+    show("phrase-screen");
+    const parent = document.getElementById("phrase-list");
+    parent.innerHTML="";
+
+    PHRASES[category].forEach(p=>{
+        let b = document.createElement("button");
+        b.className="phrase-btn";
+        b.innerHTML = 
+            `<b>${p.ko}</b><br>${p[currentLang]}<br><i>${p.rom}</i>`;
+        b.onclick = ()=> speakKorean(p.ko);
+        parent.appendChild(b);
+    });
+
+    document.getElementById("phrase-title").innerText =
+        CATEGORY_NAMES[category][currentLang];
+}
+
+/* =====================================================
+   4. 버스 가이드
+===================================================== */
+document.getElementById("btn-bus").onclick = ()=>{
+    show("bus-screen");
+    document.getElementById("bus-title").innerText = "Bus Guide";
+    document.getElementById("map-btn").innerText = "Open KakaoMap";
+
+    document.getElementById("tcard-title").innerText = "How to Use T-money";
+
+    document.getElementById("tcard-box").value =
+`1. 편의점에서 교통카드를 구매한다.
+2. "교통카드 충전하려고요"라고 말하고 금액을 건넨다.
+3. 버스 단말기에 카드를 찍는다.
+4. 노약자에게 자리를 양보하고 조용히 한다.`;
+};
+
+function openKakaoMap(){
+    window.open("https://map.kakao.com", "_blank");
+}
+
+</script>
+
+<!-- 카카오맵 SDK -->
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=329b03b011b63e23c3ca48de6d050b1d&libraries=services"></script>
+
+</body>
+</html>
